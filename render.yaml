@@ -38,6 +38,14 @@ services:
         value: translate-app-web
       - key: Jwt__ExpirationInMinutes
         value: "60"
+      # Criptografia do segredo do MFA (AES-256-GCM). Gerada pelo Render; NÃO troque depois
+      # sem desativar o MFA dos usuários antes (o segredo antigo deixaria de abrir).
+      - key: Encryption__Key
+        generateValue: true
+      - key: Mfa__Issuer
+        value: Translate App
+      - key: Database__MigrateOnStartup
+        value: "true"
       # URL do front (Netlify), separada por vírgula se tiver mais de uma
       - key: Cors__AllowedOrigins
         sync: false

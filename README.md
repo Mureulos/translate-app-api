@@ -61,15 +61,20 @@ init-db/                       → Scripts SQL de carga inicial (idiomas)
    git clone https://github.com/Mureulos/translate-app-api.git
    cd translate-app-api
    ```
-2. Suba todos os serviços (API, PostgreSQL, Redis e Ollama):
+2. Crie o arquivo `.env` com os segredos locais (ele não vai para o Git):
+   ```bash
+   cp .env.example .env
+   # preencha Jwt__Key, Encryption__Key e POSTGRES_PASSWORD (gere com: openssl rand -base64 48)
+   ```
+3. Suba todos os serviços (API, PostgreSQL, Redis e Ollama):
    ```bash
    docker compose up -d --build
    ```
-3. Baixe o modelo de tradução no container do Ollama (necessário apenas na primeira vez; fica salvo no volume `ollama_data`):
+4. Baixe o modelo de tradução no container do Ollama (necessário apenas na primeira vez; fica salvo no volume `ollama_data`):
    ```bash
    docker exec translate-app-ollama ollama pull translategemma:4b
    ```
-4. Acompanhe os logs, se desejar:
+5. Acompanhe os logs, se desejar:
    ```bash
    docker compose logs -f translate-app.api
    ```
@@ -106,7 +111,7 @@ docker compose up -d --build   # reconstrói a imagem da API após alterações 
 
 ### Passo a passo
 
-1. Configure `translate-app-api/appsettings.Development.json` (ou *user secrets*) com a connection string, o Redis, o Ollama e os dados do JWT. Veja [Configuração](#-configuração).
+1. Copie `.env.example` para `.env` e preencha a connection string, o Redis e as chaves (`Jwt__Key`, `Encryption__Key`). Veja [Configuração](#-configuração).
 2. Restaure as dependências:
    ```bash
    dotnet restore
@@ -135,8 +140,13 @@ As opções podem ser definidas no `appsettings.json` ou por variáveis de ambie
 | `AI:Model` | Modelo do provedor (só com `OpenAICompatible`) | `gemini-3.5-flash-lite` |
 | `AI:ApiKey` | Chave de API do provedor (só com `OpenAICompatible`) | — |
 | `Cors:AllowedOrigins` | Origens do front liberadas no CORS, separadas por vírgula | `https://meu-app.netlify.app,http://localhost:4200` |
-| `Jwt:Key` | Chave secreta (mín. 32 caracteres) | — |
+| `Jwt:Key` | Chave secreta (mín. 32 bytes). A API não sobe sem ela | — |
 | `Jwt:Issuer` / `Jwt:Audience` | Emissor e audiência do token | — |
+| `Jwt:ExpirationInMinutes` | Duração da sessão | `60` |
+| `Encryption:Key` | Chave para criptografar dados sensíveis (mín. 32 caracteres, diferente do `Jwt:Key`) | — |
+| `RateLimiting:*` | Limites por minuto (`GlobalPerMinute`, `AuthPerMinute`, `TranslatePerMinute`, `UploadPerMinute`) | `10` |
+| `Security:MaxFailedLogins` / `Security:LockoutMinutes` | Bloqueio após senhas erradas | `5` / `15` |
+| `Database:MigrateOnStartup` | Aplica as migrations ao iniciar | `true` |
 | `TranslationCache:TtlSeconds` | Tempo de vida do cache, em segundos | `3600` |
 
 ## ☁️ Deploy gratuito
@@ -148,7 +158,13 @@ A API está pronta para rodar no plano gratuito do [Render](https://render.com) 
 - **Cache:** [Upstash](https://upstash.com) (Redis gratuito). Use a connection string no formato `<host>.upstash.io:6379,password=<senha>,ssl=True,abortConnect=False`.
 - **IA:** Google Gemini (camada gratuita) com `AI:Provider=OpenAICompatible`. O Ollama continua sendo o padrão para rodar localmente.
 
-Health check: `GET /health`.
+Health check: `GET /health` (API de pé) e `GET /health/ready` (banco e Redis).
+
+## 🔒 Segurança
+
+Resumo do que está protegido e como: [docs/SEGURANCA.md](docs/SEGURANCA.md).
+Migrations e rollback: [docs/MIGRATIONS-E-ROLLBACK.md](docs/MIGRATIONS-E-ROLLBACK.md).
+Backup e recuperação: [docs/PLANO-DE-RECUPERACAO.md](docs/PLANO-DE-RECUPERACAO.md).
 
 ## 🚀 Uso da API
 
@@ -156,6 +172,8 @@ Health check: `GET /health`.
 - Os endpoints estão organizados nos controllers `Auth`, `User`, `Language` e `Translation`.
 - O arquivo `translate-app-api/translate-app.Api.http` contém exemplos de requisições.
 - Fluxo básico: crie um usuário, faça login para obter o *Bearer Token* e envie-o no header `Authorization: Bearer <token>` para acessar as rotas protegidas.
+- Perfil do usuário logado: `GET/PUT/DELETE /api/user/me`. As demais rotas de `/api/user` são só para administradores.
+- MFA: `POST /api/auth/mfa/setup` → cadastre a chave no app autenticador → `POST /api/auth/mfa/enable` com `{ "code": "123456" }`. Depois, o login responde `mfaRequired: true` e deve ser repetido com `mfaCode`.
 
 ## 📚 Documentação
 

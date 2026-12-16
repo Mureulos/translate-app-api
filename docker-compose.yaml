@@ -1,4 +1,5 @@
-﻿services:
+# Segredos vêm do arquivo .env (copie de .env.example). Nada de senha ou chave escrita aqui.
+services:
   translate-app.api:
     image: translate-app.api
     build:
@@ -15,19 +16,21 @@
         condition: service_started
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=translate_app_db;Username=admin;Password=admin
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=${POSTGRES_DB:-translate_app_db};Username=${POSTGRES_USER:-admin};Password=${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
       - ConnectionStrings__Redis=redis:6379
-      - Ollama:Url=http://ollama:11434
-      - Jwt__Key=SuaChaveSecretaSuperSeguraComPeloMenos32Caracteres
-      - Jwt__Issuer=SeuIssuer
-      - Jwt__Audience=SuaAudience
-      - Jwt__ExpirationInMinutes=60
+      - Ollama__Url=http://ollama:11434
+      - Jwt__Key=${Jwt__Key:?defina Jwt__Key no .env}
+      - Jwt__Issuer=${Jwt__Issuer:-translate-app-api}
+      - Jwt__Audience=${Jwt__Audience:-translate-app-web}
+      - Jwt__ExpirationInMinutes=${Jwt__ExpirationInMinutes:-60}
+      - Encryption__Key=${Encryption__Key:?defina Encryption__Key no .env}
+      - Cors__AllowedOrigins=${Cors__AllowedOrigins:-http://localhost:4200}
 
   redis:
-    image: redis:latest
+    image: redis:7-alpine
     container_name: translate-app-redis
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
 
@@ -35,7 +38,7 @@
     image: ollama/ollama:latest
     container_name: translate-app-ollama
     ports:
-      - "11434:11434"
+      - "127.0.0.1:11434:11434"
     volumes:
       - ollama_data:/root/.ollama
 
@@ -43,13 +46,13 @@
     image: postgres:16
     container_name: translate-app-postgres
     environment:
-      POSTGRES_DB: translate_app_db
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: ${POSTGRES_DB:-translate_app_db}
+      POSTGRES_USER: ${POSTGRES_USER:-admin}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
     ports:
-      - "5433:5432"
+      - "127.0.0.1:5433:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U admin -d translate_app_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-admin} -d ${POSTGRES_DB:-translate_app_db}"]
       interval: 5s
       timeout: 5s
       retries: 5

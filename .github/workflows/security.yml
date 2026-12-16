@@ -1,0 +1,43 @@
+# Verificações de segurança a cada push/PR e toda segunda-feira:
+#  - build
+#  - pacotes NuGet com vulnerabilidade conhecida (falha o job se achar)
+#  - segredos vazados no código/histórico (gitleaks)
+name: Security checks
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  schedule:
+    - cron: "0 9 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "9.0.x"
+      - name: Build
+        run: dotnet build translate-app-api.sln -c Release
+      - name: Vulnerable packages
+        run: |
+          dotnet list translate-app-api.sln package --vulnerable --include-transitive | tee vuln.txt
+          if grep -q "has the following vulnerable packages" vuln.txt; then
+            echo "::error::Há pacotes NuGet com vulnerabilidade conhecida (veja acima)."
+            exit 1
+          fi
+
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Gitleaks
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact --verbose

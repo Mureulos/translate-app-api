@@ -370,3 +370,5 @@ FodyWeavers.xsd
 
 # Local HTTP client environment files
 **/http-client.env.json
+# Redis local
+dump.rdb

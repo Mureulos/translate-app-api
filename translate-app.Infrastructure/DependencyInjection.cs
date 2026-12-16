@@ -1,4 +1,4 @@
-﻿﻿using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using translate_app.Domain.Repositories;
@@ -6,6 +6,7 @@ using translate_app.Domain.Services;
 using translate_app.Infrastructure.Data;
 using translate_app.Infrastructure.Repositories;
 using translate_app.Infrastructure.Services;
+using translate_app.Infrastructure.Services.Security;
 
 namespace translate_app.Infrastructure
 {
@@ -33,6 +34,14 @@ namespace translate_app.Infrastructure
             });
             services.AddSingleton<ITranslationCache, RedisTranslationCache>();
             services.AddScoped<ISmartTranslationService, SmartTranslationService>();
+
+            // Segurança
+            services.AddSingleton<ITokenService, TokenService>();
+            services.AddSingleton<IPasswordHasherService, PasswordHasherService>();
+            services.AddSingleton<ITokenRevocationService, TokenRevocationService>();
+            services.AddSingleton<ILoginAttemptService, LoginAttemptService>();
+            services.AddSingleton<IFieldEncryptionService, FieldEncryptionService>();
+            services.AddSingleton<ITotpService, TotpService>();
 
             // AI:Provider = "Ollama" (default, local) or "OpenAICompatible" (Gemini, Groq, OpenRouter...)
             var aiProvider = configuration["AI:Provider"] ?? "Ollama";

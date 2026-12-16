@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using translate_app.Domain.Entities;
 using translate_app.Domain.Entities.DTOs;
 using translate_app.Domain.Repositories;
@@ -52,24 +52,36 @@ namespace translate_app.Infrastructure.Repositories
             return user;
         }
 
-        public async Task<User> UpdateUser(int id, UserDto userDto, CancellationToken cancellationToken = default)
+        public async Task<User?> UpdateUser(int id, UpdateUserDto userDto, CancellationToken cancellationToken = default)
         {
             var user = await _context.Users
                 .FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
 
-            if (user is null) return null!;
+            if (user is null) return null;
 
             user.Name = userDto.Name;
             user.LastName = userDto.LastName;
-            user.Email = userDto.Email;
             user.DefaultLanguage = userDto.DefaultLanguage;
 
-            if (!string.IsNullOrEmpty(userDto.Password))
-                user.Password = userDto.Password;
+            if (!string.IsNullOrWhiteSpace(userDto.Email))
+                user.Email = userDto.Email;
+
+            // Aqui NewPassword já chega com hash (feito no handler)
+            if (!string.IsNullOrEmpty(userDto.NewPassword))
+                user.Password = userDto.NewPassword;
 
             await _context.SaveChangesAsync(cancellationToken);
 
             return user;
+        }
+
+        public async Task UpdateMfa(int id, bool enabled, string? encryptedSecret, CancellationToken cancellationToken = default)
+        {
+            await _context.Users
+                .Where(u => u.Id == id)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(u => u.MfaEnabled, enabled)
+                    .SetProperty(u => u.MfaSecret, encryptedSecret), cancellationToken);
         }
 
         public async Task DeleteUser(int id, CancellationToken cancellationToken = default)

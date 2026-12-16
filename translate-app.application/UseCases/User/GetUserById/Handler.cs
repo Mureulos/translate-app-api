@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using translate_app.Application.UseCases.User.Entities.Response;
 using translate_app.Domain.Abstractions;
 using translate_app.Domain.Repositories;
@@ -32,10 +32,10 @@ namespace translate_app.Application.UseCases.User.GetUserById
                 Name = user.Name,
                 LastName = user.LastName,
                 Email = user.Email,
-                Password = user.Password,
                 Role = user.Role,
                 DefaultLanguage = user.DefaultLanguage,
-                CreateAt = user.CreateAt
+                CreateAt = user.CreateAt,
+                MfaEnabled = user.MfaEnabled
             };
 
             return Result.Success(new Response(userResponse));

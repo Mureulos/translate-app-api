@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using translate_app.Application.UseCases.User.Entities.Response;
 using translate_app.Domain.Abstractions;
 using translate_app.Domain.Repositories;
@@ -30,10 +30,10 @@ namespace translate_app.Application.UseCases.User.GetAllUsers
                     Name = u.Name,
                     LastName = u.LastName,
                     Email = u.Email,
-                    Password = u.Password,
                     Role = u.Role,
                     DefaultLanguage = u.DefaultLanguage,
-                    CreateAt = u.CreateAt
+                    CreateAt = u.CreateAt,
+                    MfaEnabled = u.MfaEnabled
                 })
                 .ToArray();
 

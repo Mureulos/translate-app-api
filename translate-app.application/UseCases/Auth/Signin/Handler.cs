@@ -1,21 +1,21 @@
-﻿using MediatR;
+using MediatR;
 using translate_app.Domain.Abstractions;
 using translate_app.Domain.Entities.DTOs;
 using translate_app.Domain.Entities.Response;
 using translate_app.Domain.Repositories;
-using translate_app.Infrastructure.Services;
+using translate_app.Domain.Services;
 
 namespace translate_app.Application.UseCases.Auth.Signin
 {
     public sealed class Handler : IRequestHandler<SiginCommand, Result<Response>>
     {
         private readonly IUserRepository _userRepository;
-        private readonly PasswordHasherService _passwordHasher;
+        private readonly IPasswordHasherService _passwordHasher;
         private readonly ILanguageRepository _languageRepository;
-        private readonly TokenService _tokenService;
+        private readonly ITokenService _tokenService;
 
-        public Handler(IUserRepository userRepository, PasswordHasherService passwordHasher,
-            ILanguageRepository languageRepository, TokenService tokenService)
+        public Handler(IUserRepository userRepository, IPasswordHasherService passwordHasher,
+            ILanguageRepository languageRepository, ITokenService tokenService)
         {
             _userRepository = userRepository;
             _passwordHasher = passwordHasher;
@@ -38,7 +38,12 @@ namespace translate_app.Application.UseCases.Auth.Signin
                 return Result.Failure<Response>(new Error("Auth.PasswordMissing", "Password is required",
                     ErrorType.Validation));
 
-            command.Dto.Email = command.Dto.Email.Trim().ToLower();
+            command.Dto.Email = InputSanitizer.NormalizeEmail(command.Dto.Email);
+            command.Dto.Name = InputSanitizer.Clean(command.Dto.Name);
+            command.Dto.LastName = InputSanitizer.Clean(command.Dto.LastName);
+
+            if (string.IsNullOrEmpty(command.Dto.Name))
+                return Result.Failure<Response>(new Error("Auth.NameMissing", "Name is required", ErrorType.Validation));
 
             var existingUser = await _userRepository.GetUserByEmail(command.Dto.Email, cancellationToken);
 

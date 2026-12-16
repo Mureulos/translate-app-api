@@ -1,4 +1,7 @@
-﻿namespace translate_app.Domain.Entities.Response
+namespace translate_app.Domain.Entities.Response
 {
-    public record AuthResponse(string Token, string Email, string UserName);
+    /// <summary>
+    /// Quando MfaRequired = true, Token vem vazio: o cliente deve repetir o login enviando MfaCode.
+    /// </summary>
+    public record AuthResponse(string Token, string Email, string UserName, bool MfaRequired = false);
 }

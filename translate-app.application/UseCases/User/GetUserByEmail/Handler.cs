@@ -1,11 +1,11 @@
-﻿using translate_app.Application.UseCases.User.Entities.Response;
-using translate_app.Application.UseCases.User.GetUserById;
+using MediatR;
+using translate_app.Application.UseCases.User.Entities.Response;
 using translate_app.Domain.Abstractions;
 using translate_app.Domain.Repositories;
 
 namespace translate_app.Application.UseCases.User.GetUserByEmail
 {
-    public sealed class Handler
+    public sealed class Handler : IRequestHandler<GetUserByEmailQuery, Result<Response>>
     {
         private readonly IUserRepository _userRepository;
         public Handler(IUserRepository userRepository)
@@ -20,7 +20,7 @@ namespace translate_app.Application.UseCases.User.GetUserByEmail
             if (command.UserEmail == null)
                 return Result.Failure<Response>(new Error("User.MissingData", "User email not found", ErrorType.Validation));
 
-            var user = await _userRepository.GetUserByEmail(command.UserEmail, cancellationToken);
+            var user = await _userRepository.GetUserByEmail(InputSanitizer.NormalizeEmail(command.UserEmail), cancellationToken);
 
             if (user == null)
                 return Result.Failure<Response>(new Error("User.NotFound", "User not found", ErrorType.NotFound));
@@ -31,10 +31,10 @@ namespace translate_app.Application.UseCases.User.GetUserByEmail
                 Name = user.Name,
                 LastName = user.LastName,
                 Email = user.Email,
-                Password = user.Password,
                 Role = user.Role,
                 DefaultLanguage = user.DefaultLanguage,
-                CreateAt = user.CreateAt
+                CreateAt = user.CreateAt,
+                MfaEnabled = user.MfaEnabled
             };
 
             return Result.Success(new Response(userResponse));

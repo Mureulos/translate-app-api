@@ -18,10 +18,14 @@ public sealed class Handler: IRequestHandler<DeleteSavedTranslationCommand, Resu
     {
         cancellationToken.ThrowIfCancellationRequested();
             
-        if (command.savedTranslationId <= 0)
-            return Result.Failure<Response>(new Error("Translation.NotFound", "Translation not found", ErrorType.NotFound));
+        var notFound = new Error("Translation.NotFound", "Translation not found", ErrorType.NotFound);
 
-        await _translationRepository.DeleteSavedTranslations(command.savedTranslationId, cancellationToken);
+        if (command.SavedTranslationId <= 0)
+            return Result.Failure<Response>(notFound);
+
+        var deleted = await _translationRepository.DeleteSavedTranslation(command.SavedTranslationId, command.UserId, cancellationToken);
+        if (!deleted)
+            return Result.Failure<Response>(notFound);
         
         return Result.Success(new Response());
     }

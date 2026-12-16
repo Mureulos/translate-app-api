@@ -1,4 +1,4 @@
-﻿FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS base
+FROM mcr.microsoft.com/dotnet/aspnet:9.0 AS base
 WORKDIR /app
 EXPOSE 8080
 EXPOSE 8081
@@ -23,4 +23,6 @@ FROM base AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 COPY --from=build /src/init-db ./init-db
+# Roda sem root: se a aplicação for comprometida, o invasor não vira dono do container
+USER $APP_UID
 ENTRYPOINT ["dotnet", "translate-app.Api.dll"]

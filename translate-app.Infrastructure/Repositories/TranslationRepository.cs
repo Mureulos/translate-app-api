@@ -23,18 +23,22 @@ public class TranslationRepository : ITranslationRepository
         return translation;
     }
     
-    public async Task<IEnumerable<Translation>> GetSavedTranslations(int translationId, CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<Translation>> GetSavedTranslations(int userId, CancellationToken cancellationToken = default)
     {
         return await _context.Translation
             .AsNoTracking()
-            .Where(t => t.UserId == translationId)
+            .Where(t => t.UserId == userId)
+            .OrderByDescending(t => t.CreatedAt)
             .ToListAsync(cancellationToken);
     }
-    
-    public async Task DeleteSavedTranslations(int translationId, CancellationToken cancellationToken = default)
+
+    public async Task<bool> DeleteSavedTranslation(int savedTranslationId, int userId, CancellationToken cancellationToken = default)
     {
-        await _context.Users
-            .Where(u => u.Id == translationId)
+        // Filtra também pelo dono: um usuário nunca apaga tradução de outro (controle de acesso / IDOR)
+        var deleted = await _context.Translation
+            .Where(t => t.Id == savedTranslationId && t.UserId == userId)
             .ExecuteDeleteAsync(cancellationToken);
+
+        return deleted > 0;
     }
 }
