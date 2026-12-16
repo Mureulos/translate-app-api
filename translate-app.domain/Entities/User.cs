@@ -1,4 +1,4 @@
-﻿using translate_app.Domain.Abstractions;
+using translate_app.Domain.Abstractions;
 
 namespace translate_app.Domain.Entities
 {
@@ -11,5 +11,9 @@ namespace translate_app.Domain.Entities
         public string Role { get; set; } = string.Empty;
         public int DefaultLanguage { get; set; }
         public DateTime CreateAt { get; set; } = DateTime.UtcNow;
+
+        // MFA (TOTP). O segredo é guardado criptografado (AES-GCM), nunca em texto puro.
+        public bool MfaEnabled { get; set; }
+        public string? MfaSecret { get; set; }
     }
 }

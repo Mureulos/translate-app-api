@@ -15,10 +15,13 @@ public static class ResultExtensions
 
         var statusCode = MapStatusCode(result.Error.Type);
 
+        // Erros 500 não expõem detalhes internos para o cliente
+        var detail = statusCode >= 500 ? "An unexpected error occurred." : result.Error.Message;
+
         return controller.Problem(
             statusCode: statusCode,
             title: "Request Failed",
-            detail: result.Error.Message,
+            detail: detail,
             type: result.Error.Code
         );
     }
@@ -29,6 +32,8 @@ public static class ResultExtensions
         ErrorType.NotFound => StatusCodes.Status404NotFound,
         ErrorType.Conflict => StatusCodes.Status409Conflict,
         ErrorType.Unauthorized => StatusCodes.Status401Unauthorized,
+        ErrorType.Forbidden => StatusCodes.Status403Forbidden,
+        ErrorType.TooManyRequests => StatusCodes.Status429TooManyRequests,
         _ => StatusCodes.Status500InternalServerError
     };
 }

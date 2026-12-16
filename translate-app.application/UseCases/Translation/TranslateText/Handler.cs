@@ -1,4 +1,4 @@
-﻿/*
+/*
     Handler é o componente que processa o Command
 */
 
@@ -26,6 +26,10 @@ namespace translate_app.Application.UseCases.Translation.Translate
 
         public async Task<Result<Response>> Handle(TranslateTextCommand textCommand, CancellationToken cancellationToken)
         {
+            textCommand.Dto.Text = InputSanitizer.Clean(textCommand.Dto.Text);
+            textCommand.Dto.ContextTag = InputSanitizer.Clean(textCommand.Dto.ContextTag);
+            if (string.IsNullOrEmpty(textCommand.Dto.ContextTag)) textCommand.Dto.ContextTag = "general";
+
             Language? sourceLanguage = null;
 
             if (textCommand.Dto.SourceLanguageId != null)

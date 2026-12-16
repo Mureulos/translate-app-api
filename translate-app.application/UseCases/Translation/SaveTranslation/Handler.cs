@@ -22,6 +22,9 @@ public sealed class Handler : IRequestHandler<SaveTranslationCommand, Result<Res
         if (command?.Dto is null)
             return Result.Failure<Response>(new Error("Translation.MissingData", "Translation data is required", ErrorType.Validation));
 
+        command.Dto.Text = InputSanitizer.Clean(command.Dto.Text);
+        command.Dto.TranslationText = InputSanitizer.Clean(command.Dto.TranslationText);
+
         if (string.IsNullOrWhiteSpace(command.Dto.Text) || string.IsNullOrWhiteSpace(command.Dto.TranslationText))
             return Result.Failure<Response>(new Error("Translation.InvalidText", "Text and translation text are required", ErrorType.Validation));
 
