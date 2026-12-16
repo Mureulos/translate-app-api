@@ -33,7 +33,14 @@ namespace translate_app.Infrastructure
             });
             services.AddSingleton<ITranslationCache, RedisTranslationCache>();
             services.AddScoped<ISmartTranslationService, SmartTranslationService>();
-            services.AddScoped<IAIService, AIService>();
+
+            // AI:Provider = "Ollama" (default, local) or "OpenAICompatible" (Gemini, Groq, OpenRouter...)
+            var aiProvider = configuration["AI:Provider"] ?? "Ollama";
+            if (aiProvider.Equals("OpenAICompatible", StringComparison.OrdinalIgnoreCase))
+                services.AddHttpClient<IAIService, OpenAICompatibleAIService>(client =>
+                    client.Timeout = TimeSpan.FromSeconds(60));
+            else
+                services.AddScoped<IAIService, AIService>();
 
             return services;
         }
