@@ -1,0 +1,43 @@
+# Blueprint do Render: cria a API como Web Service gratuito usando o Dockerfile.
+# Os valores com "sync: false" são pedidos no painel do Render na hora de criar
+# (nunca coloque segredos neste arquivo).
+services:
+  - type: web
+    name: translate-app-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: PORT
+        value: "8080"
+      # Banco (Neon): Host=...;Database=...;Username=...;Password=...;SSL Mode=Require
+      - key: ConnectionStrings__DefaultConnection
+        sync: false
+      # Cache (Upstash): <host>.upstash.io:6379,password=<senha>,ssl=True,abortConnect=False
+      - key: ConnectionStrings__Redis
+        sync: false
+      # IA (Google Gemini via API compatível com OpenAI)
+      - key: AI__Provider
+        value: OpenAICompatible
+      - key: AI__BaseUrl
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: AI__Model
+        sync: false
+      - key: AI__ApiKey
+        sync: false
+      # JWT
+      - key: Jwt__Key
+        generateValue: true
+      - key: Jwt__Issuer
+        value: translate-app-api
+      - key: Jwt__Audience
+        value: translate-app-web
+      - key: Jwt__ExpirationInMinutes
+        value: "60"
+      # URL do front (Netlify), separada por vírgula se tiver mais de uma
+      - key: Cors__AllowedOrigins
+        sync: false

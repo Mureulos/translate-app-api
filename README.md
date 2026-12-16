@@ -130,9 +130,25 @@ As opções podem ser definidas no `appsettings.json` ou por variáveis de ambie
 | `ConnectionStrings:Redis` | Endereço do Redis | `redis:6379` |
 | `Ollama:Url` | URL do servidor Ollama | `http://ollama:11434` |
 | `Ollama:Model` | Modelo usado nas traduções | `translategemma:4b` |
+| `AI:Provider` | `Ollama` (padrão, local) ou `OpenAICompatible` (Gemini, Groq, OpenRouter…) | `OpenAICompatible` |
+| `AI:BaseUrl` | URL da API compatível com OpenAI (só com `OpenAICompatible`) | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| `AI:Model` | Modelo do provedor (só com `OpenAICompatible`) | `gemini-3.5-flash-lite` |
+| `AI:ApiKey` | Chave de API do provedor (só com `OpenAICompatible`) | — |
+| `Cors:AllowedOrigins` | Origens do front liberadas no CORS, separadas por vírgula | `https://meu-app.netlify.app,http://localhost:4200` |
 | `Jwt:Key` | Chave secreta (mín. 32 caracteres) | — |
 | `Jwt:Issuer` / `Jwt:Audience` | Emissor e audiência do token | — |
 | `TranslationCache:TtlSeconds` | Tempo de vida do cache, em segundos | `3600` |
+
+## ☁️ Deploy gratuito
+
+A API está pronta para rodar no plano gratuito do [Render](https://render.com) com o `render.yaml` (Blueprint) deste repositório:
+
+- **API:** Render (Web Service gratuito, via `Dockerfile`). Dorme após 15 min sem acesso e leva cerca de 1 min para acordar.
+- **Banco:** [Neon](https://neon.com) (PostgreSQL gratuito). As migrations rodam sozinhas ao iniciar a API.
+- **Cache:** [Upstash](https://upstash.com) (Redis gratuito). Use a connection string no formato `<host>.upstash.io:6379,password=<senha>,ssl=True,abortConnect=False`.
+- **IA:** Google Gemini (camada gratuita) com `AI:Provider=OpenAICompatible`. O Ollama continua sendo o padrão para rodar localmente.
+
+Health check: `GET /health`.
 
 ## 🚀 Uso da API
 

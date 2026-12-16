@@ -2,16 +2,16 @@
 using translate_app.Application.UseCases.Languages.Entities.Response;
 using translate_app.Domain.Abstractions;
 using translate_app.Domain.Repositories;
-using translate_app.Infrastructure.Services;
+using translate_app.Domain.Services;
 
 namespace translate_app.Application.UseCases.Languages.GetAllLanguages
 {
     public sealed class Handler: IRequestHandler<GetAllLanguagesQuery, Result<Response>>
     {
         private readonly ILanguageRepository _languageRepository;
-        private readonly AIService _aiService;
+        private readonly IAIService _aiService;
 
-        public Handler(ILanguageRepository languageRepository, AIService aiService)
+        public Handler(ILanguageRepository languageRepository, IAIService aiService)
         {
             _languageRepository = languageRepository;
             _aiService = aiService;

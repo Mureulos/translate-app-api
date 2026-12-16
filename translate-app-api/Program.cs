@@ -57,16 +57,21 @@ builder.Services.AddControllers();
 
 builder.Services.AddScoped<IUploadFile, UploadFile>();
 builder.Services.AddSingleton<IOcrService, OcrService>();
-builder.Services.AddSingleton<AIService>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<PasswordHasherService>();
+
+// Cors:AllowedOrigins = comma-separated list (e.g. "https://meu-app.netlify.app,http://localhost:4200")
+var allowedOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? "http://localhost:4200")
+    .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+    .Select(origin => origin.TrimEnd('/'))
+    .ToArray();
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAngularApp",
         policy =>
         {
-            policy.WithOrigins("http://localhost:4200")
+            policy.WithOrigins(allowedOrigins)
                   .AllowAnyHeader()
                   .AllowAnyMethod();
         });
@@ -96,6 +101,8 @@ app.UseCors("AllowAngularApp");
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
 app.MapControllers();
 app.Run();
