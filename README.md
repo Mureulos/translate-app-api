@@ -1,27 +1,53 @@
-# 🌐 Translate App API
+# 🌐 Translate App · API
 
-API backend para tradução de textos e arquivos, construída com **ASP.NET Core (.NET 9)**, *Clean Architecture* e *CQRS*. As traduções são geradas localmente por um modelo de IA servido pelo **Ollama**, sem depender de serviços de tradução externos.
+![.NET](https://img.shields.io/badge/.NET_9-512BD4?style=for-the-badge&logo=dotnet&logoColor=white)
+![C#](https://img.shields.io/badge/C%23-239120?style=for-the-badge&logo=csharp&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+
+Back-end do **Translate App**: uma API REST em **ASP.NET Core (.NET 9)** que traduz textos e arquivos com IA, guarda o histórico de cada usuário e cuida da autenticação (JWT + verificação em duas etapas).
+
+> 🔗 Front-end: [translate-app-web](https://github.com/Mureulos/translate-app-web)
 
 ## 📑 Sumário
 
+- [Sobre o projeto](#-sobre-o-projeto)
 - [Funcionalidades](#-funcionalidades)
 - [Tecnologias](#-tecnologias)
-- [Arquitetura](#-arquitetura)
-- [Executando com Docker Compose](#-executando-com-docker-compose-recomendado)
-- [Executando localmente](#-executando-localmente-sem-docker)
+- [Estrutura do projeto](#-estrutura-do-projeto)
+- [Pré-requisitos](#-pré-requisitos)
+- [Como rodar localmente](#-como-rodar-localmente)
 - [Configuração](#-configuração)
-- [Uso da API](#-uso-da-api)
-- [Documentação](#-documentação)
+- [Endpoints](#-endpoints)
+- [Deploy](#-deploy)
+- [Segurança](#-segurança)
+- [Limitações conhecidas](#-limitações-conhecidas)
+- [Projetos relacionados](#-projetos-relacionados)
 - [Licença](#-licença)
+
+## 📖 Sobre o projeto
+
+O Translate App é dividido em dois repositórios:
+
+```
+translate-app-web (Angular)  ──HTTP/JSON──▶  translate-app-api (.NET)
+                                                 ├─ PostgreSQL  → usuários, idiomas, histórico e memória de traduções
+                                                 ├─ Redis       → cache de traduções
+                                                 └─ IA          → Ollama (local) ou API compatível com OpenAI (Gemini)
+```
+
+Cada tradução segue esta ordem: primeiro o **cache no Redis**, depois a **memória de traduções no banco** e, só se nada for encontrado, a **IA**. Assim, textos repetidos não geram uma nova chamada ao modelo.
 
 ## ✨ Funcionalidades
 
-- **Autenticação e autorização** com JWT (JSON Web Tokens) e senhas protegidas com BCrypt.
-- **Tradução de texto** via API, usando um modelo de IA local (Ollama).
-- **Tradução de arquivos**: o texto é extraído (incluindo OCR com Tesseract) e traduzido para o idioma de destino.
-- **Cache de traduções** com Redis (TTL configurável).
-- **Histórico do usuário**: salvar, listar e excluir traduções.
-- **Idiomas suportados** consultáveis pela API e populados via script SQL inicial.
+- **Contas de usuário:** cadastro, login com JWT, logout com revogação do token e senhas com BCrypt.
+- **Verificação em duas etapas (2FA):** código TOTP de app autenticador, com o segredo criptografado no banco (AES-256-GCM).
+- **Tradução de texto** entre os idiomas cadastrados (pt, en, es, it, de, fr).
+- **Tradução de arquivos** `.txt`, `.pdf`, `.png`, `.jpg` e `.jpeg` (até 5 MB). O texto é extraído (OCR com Tesseract para imagens) e traduzido.
+- **Histórico:** salvar, listar e excluir traduções da própria conta.
+- **Perfil:** ver, editar e excluir a própria conta. Rotas de administração para o papel `Admin`.
+- **Proteções:** rate limiting por rota, bloqueio após senhas erradas, health checks.
 
 ## 💻 Tecnologias
 
@@ -31,55 +57,55 @@ API backend para tradução de textos e arquivos, construída com **ASP.NET Core
 | Framework web | ASP.NET Core Web API |
 | Padrões | Clean Architecture · CQRS · Mediator ([MediatR](https://github.com/jbogard/MediatR)) |
 | Banco de dados | PostgreSQL 16 · Entity Framework Core 9 (Npgsql) |
-| Cache | Redis (`Microsoft.Extensions.Caching.StackExchangeRedis`) |
-| IA / Tradução | [Ollama](https://ollama.com) via [OllamaSharp](https://github.com/awaescher/OllamaSharp) (modelo padrão: `translategemma:4b`) |
+| Cache | Redis (`StackExchangeRedis`) |
+| IA | [Ollama](https://ollama.com) via [OllamaSharp](https://github.com/awaescher/OllamaSharp) (padrão: `translategemma:4b`) ou qualquer API compatível com OpenAI (Gemini, Groq, OpenRouter) |
 | OCR | Tesseract |
-| Segurança | JWT Bearer · BCrypt.Net-Next |
-| Infraestrutura | Docker · Docker Compose |
+| Segurança | JWT Bearer · BCrypt.Net-Next · Otp.NET (TOTP) |
+| Infraestrutura | Docker · Docker Compose · Render · Neon · Upstash |
+| CI | GitHub Actions (verificações de segurança e backup diário do banco) |
 
-## 🏗 Arquitetura
+## 🗂 Estrutura do projeto
 
 ```
-translate-app-api/             → Camada de apresentação (Controllers, configuração, Program.cs)
-translate-app.application/     → Casos de uso (Commands/Queries, handlers MediatR)
-translate-app.domain/          → Entidades e regras de domínio
-translate-app.Infrastructure/  → EF Core, repositórios, migrations, serviços (IA, cache)
-init-db/                       → Scripts SQL de carga inicial (idiomas)
+translate-app-api/             → Apresentação: controllers, segurança, Program.cs
+translate-app.application/     → Casos de uso (commands/queries e handlers do MediatR)
+translate-app.domain/          → Entidades, interfaces e regras de domínio
+translate-app.Infrastructure/  → EF Core, repositórios, migrations, IA, cache, OCR
+init-db/                       → Carga inicial do banco (idiomas)
+docs/                          → Segurança, migrations e plano de recuperação
+.github/workflows/             → security.yml e backup.yml
 ```
 
-## 🐳 Executando com Docker Compose (recomendado)
+## 🧰 Pré-requisitos
 
-### Pré-requisitos
+- **Com Docker (recomendado):** [Docker](https://docs.docker.com/get-docker/) com Compose v2 e cerca de 5 GB livres (imagens + modelo de IA).
+- **Sem Docker:** [.NET SDK 9](https://dotnet.microsoft.com/download), PostgreSQL, Redis e Ollama rodando, e a ferramenta `dotnet-ef` para as migrations.
 
-- [Docker](https://docs.docker.com/get-docker/) e [Docker Compose](https://docs.docker.com/compose/install/) (v2)
-- Cerca de 5 GB livres em disco para as imagens e o modelo de IA
+## 🚀 Como rodar localmente
 
-### Passo a passo
+### Com Docker Compose (recomendado)
 
 1. Clone o repositório:
    ```bash
    git clone https://github.com/Mureulos/translate-app-api.git
    cd translate-app-api
    ```
-2. Crie o arquivo `.env` com os segredos locais (ele não vai para o Git):
+2. Crie o `.env` com os segredos locais (ele não vai para o Git):
    ```bash
    cp .env.example .env
-   # preencha Jwt__Key, Encryption__Key e POSTGRES_PASSWORD (gere com: openssl rand -base64 48)
+   # preencha POSTGRES_PASSWORD, Jwt__Key e Encryption__Key
+   # gere valores com: openssl rand -base64 48
    ```
-3. Suba todos os serviços (API, PostgreSQL, Redis e Ollama):
+3. Suba API, PostgreSQL, Redis e Ollama:
    ```bash
    docker compose up -d --build
    ```
-4. Baixe o modelo de tradução no container do Ollama (necessário apenas na primeira vez; fica salvo no volume `ollama_data`):
+4. Baixe o modelo de tradução (só na primeira vez; fica salvo no volume `ollama_data`):
    ```bash
    docker exec translate-app-ollama ollama pull translategemma:4b
    ```
-5. Acompanhe os logs, se desejar:
-   ```bash
-   docker compose logs -f translate-app.api
-   ```
 
-### Serviços e portas
+A API fica em `http://localhost:8080`. As migrations rodam sozinhas ao iniciar.
 
 | Serviço | Container | Porta no host |
 |---|---|---|
@@ -88,101 +114,113 @@ init-db/                       → Scripts SQL de carga inicial (idiomas)
 | Redis | `translate-app-redis` | `6379` |
 | Ollama | `translate-app-ollama` | `11434` |
 
-A API ficará disponível em `http://localhost:8080`.
-
-### Comandos úteis
+Comandos úteis:
 
 ```bash
-docker compose ps              # status dos serviços
-docker compose down            # para os serviços (mantém os dados)
-docker compose down -v         # para os serviços e apaga os volumes (banco, cache e modelos)
-docker compose up -d --build   # reconstrói a imagem da API após alterações no código
+docker compose ps                          # status dos serviços
+docker compose logs -f translate-app.api   # logs da API
+docker compose up -d --build               # reconstrói a API após mudar o código
+docker compose down                        # para tudo (mantém os dados)
+docker compose down -v                     # para tudo e apaga banco, cache e modelos
 ```
 
-> ⚠️ **Atenção:** as credenciais e a chave JWT definidas no `docker-compose.yaml` são apenas para desenvolvimento. Troque-as em qualquer outro ambiente.
+### Sem Docker
 
-## 🖥 Executando localmente (sem Docker)
-
-### Pré-requisitos
-
-- [.NET SDK 9.0](https://dotnet.microsoft.com/download)
-- PostgreSQL, Redis e Ollama em execução (você pode subir só as dependências com `docker compose up -d postgres redis ollama`)
-- Modelo baixado: `ollama pull translategemma:4b`
-
-### Passo a passo
-
-1. Copie `.env.example` para `.env` e preencha a connection string, o Redis e as chaves (`Jwt__Key`, `Encryption__Key`). Veja [Configuração](#-configuração).
-2. Restaure as dependências:
+1. Suba só as dependências (ou use instalações locais):
+   ```bash
+   docker compose up -d postgres redis ollama
+   ```
+2. Copie `.env.example` para `.env` e preencha a connection string, o Redis, `Jwt__Key` e `Encryption__Key`. O `dotnet run` lê esse arquivo.
+3. Restaure, aplique as migrations e rode:
    ```bash
    dotnet restore
-   ```
-3. Aplique as migrações:
-   ```bash
    dotnet ef database update --project translate-app.Infrastructure --startup-project translate-app-api
-   ```
-4. Execute a API:
-   ```bash
    dotnet run --project translate-app-api
    ```
 
-## ⚙️ Configuração
+## 🔧 Configuração
 
-As opções podem ser definidas no `appsettings.json` ou por variáveis de ambiente (use `__` como separador, ex.: `Jwt__Key`).
+As opções vêm do `appsettings.json` ou de variáveis de ambiente (use `__` como separador, ex.: `Jwt__Key`).
 
-| Chave | Descrição | Exemplo |
+| Chave | Obrigatória | Descrição | Exemplo |
+|---|---|---|---|
+| `ConnectionStrings:DefaultConnection` | ✅ | Conexão com o PostgreSQL | `Host=localhost;Port=5433;Database=translate_app_db;Username=admin;Password=...` |
+| `ConnectionStrings:Redis` | ✅ | Endereço do Redis | `localhost:6379` |
+| `Jwt:Key` | ✅ | Chave do JWT (mín. 32 bytes). A API não sobe sem ela | — |
+| `Encryption:Key` | ✅ | Chave que criptografa o segredo do 2FA (mín. 32 caracteres, diferente do `Jwt:Key`) | — |
+| `Jwt:Issuer` / `Jwt:Audience` | | Emissor e audiência do token | `translate-app-api` / `translate-app-web` |
+| `Jwt:ExpirationInMinutes` | | Duração da sessão | `60` |
+| `Cors:AllowedOrigins` | | Origens do front, separadas por vírgula | `http://localhost:4200` |
+| `AI:Provider` | | `Ollama` (padrão) ou `OpenAICompatible` | `OpenAICompatible` |
+| `Ollama:Url` / `Ollama:Model` | | Servidor e modelo do Ollama | `http://localhost:11434` / `translategemma:4b` |
+| `AI:BaseUrl` / `AI:Model` / `AI:ApiKey` | | Provedor compatível com OpenAI (só com `OpenAICompatible`) | `https://generativelanguage.googleapis.com/v1beta/openai/` |
+| `Mfa:Issuer` | | Nome exibido no app autenticador | `Translate App` |
+| `RateLimiting:*` | | Limites por minuto: `GlobalPerMinute`, `AuthPerMinute`, `TranslatePerMinute`, `UploadPerMinute` | `10` |
+| `Security:MaxFailedLogins` / `Security:LockoutMinutes` | | Bloqueio após senhas erradas | `5` / `15` |
+| `Database:MigrateOnStartup` | | Aplica as migrations ao iniciar | `true` |
+| `TranslationCache:TtlSeconds` | | Tempo de vida do cache | `3600` |
+
+> ⚠️ Nunca faça commit do `.env` nem coloque segredos no `docker-compose.yaml` ou no `render.yaml`.
+
+## 📡 Endpoints
+
+Base: `/api`. Rotas marcadas com 🔒 exigem o header `Authorization: Bearer <token>`. Exemplos prontos em [`translate-app-api/translate-app.Api.http`](translate-app-api/translate-app.Api.http).
+
+| Método | Rota | Descrição |
 |---|---|---|
-| `ConnectionStrings:DefaultConnection` | Conexão com o PostgreSQL | `Host=postgres;Port=5432;Database=translate_app_db;Username=admin;Password=admin` |
-| `ConnectionStrings:Redis` | Endereço do Redis | `redis:6379` |
-| `Ollama:Url` | URL do servidor Ollama | `http://ollama:11434` |
-| `Ollama:Model` | Modelo usado nas traduções | `translategemma:4b` |
-| `AI:Provider` | `Ollama` (padrão, local) ou `OpenAICompatible` (Gemini, Groq, OpenRouter…) | `OpenAICompatible` |
-| `AI:BaseUrl` | URL da API compatível com OpenAI (só com `OpenAICompatible`) | `https://generativelanguage.googleapis.com/v1beta/openai/` |
-| `AI:Model` | Modelo do provedor (só com `OpenAICompatible`) | `gemini-3.5-flash-lite` |
-| `AI:ApiKey` | Chave de API do provedor (só com `OpenAICompatible`) | — |
-| `Cors:AllowedOrigins` | Origens do front liberadas no CORS, separadas por vírgula | `https://meu-app.netlify.app,http://localhost:4200` |
-| `Jwt:Key` | Chave secreta (mín. 32 bytes). A API não sobe sem ela | — |
-| `Jwt:Issuer` / `Jwt:Audience` | Emissor e audiência do token | — |
-| `Jwt:ExpirationInMinutes` | Duração da sessão | `60` |
-| `Encryption:Key` | Chave para criptografar dados sensíveis (mín. 32 caracteres, diferente do `Jwt:Key`) | — |
-| `RateLimiting:*` | Limites por minuto (`GlobalPerMinute`, `AuthPerMinute`, `TranslatePerMinute`, `UploadPerMinute`) | `10` |
-| `Security:MaxFailedLogins` / `Security:LockoutMinutes` | Bloqueio após senhas erradas | `5` / `15` |
-| `Database:MigrateOnStartup` | Aplica as migrations ao iniciar | `true` |
-| `TranslationCache:TtlSeconds` | Tempo de vida do cache, em segundos | `3600` |
+| `POST` | `/auth/signin` | Cria uma conta |
+| `POST` | `/auth/login` | Login. Com 2FA ativo, responde `mfaRequired: true` e deve ser repetido com `mfaCode` |
+| `POST` | `/auth/logout` 🔒 | Revoga o token atual |
+| `POST` | `/auth/mfa/setup` 🔒 | Gera a chave do app autenticador |
+| `POST` | `/auth/mfa/enable` 🔒 | Ativa o 2FA com `{ "code": "123456" }` |
+| `POST` | `/auth/mfa/disable` 🔒 | Desativa o 2FA |
+| `GET` | `/language` · `/language/{id}` | Lista os idiomas / busca um idioma |
+| `POST` | `/translation` | Traduz um texto |
+| `POST` | `/translation/from-file` 🔒 | Extrai e traduz um arquivo (multipart, até 5 MB) |
+| `POST` | `/translation/save` 🔒 | Salva uma tradução no histórico |
+| `GET` | `/translation/save` 🔒 | Lista o histórico |
+| `DELETE` | `/translation/save/{id}` 🔒 | Exclui uma tradução do histórico |
+| `GET` `PUT` `DELETE` | `/user/me` 🔒 | Perfil do usuário logado |
+| `GET` | `/user` · `/user/{id}` · `/user/by-email/{email}` 🔒 | Administração: lista e busca usuários (papel `Admin`) |
+| `DELETE` | `/user/{id}` 🔒 | Administração: exclui um usuário (papel `Admin`) |
 
-## ☁️ Deploy gratuito
+Health checks (fora de `/api`): `GET /health` (API de pé) e `GET /health/ready` (banco e Redis).
 
-A API está pronta para rodar no plano gratuito do [Render](https://render.com) com o `render.yaml` (Blueprint) deste repositório:
+## 🚢 Deploy
 
-- **API:** Render (Web Service gratuito, via `Dockerfile`). Dorme após 15 min sem acesso e leva cerca de 1 min para acordar.
-- **Banco:** [Neon](https://neon.com) (PostgreSQL gratuito). As migrations rodam sozinhas ao iniciar a API.
-- **Cache:** [Upstash](https://upstash.com) (Redis gratuito). Use a connection string no formato `<host>.upstash.io:6379,password=<senha>,ssl=True,abortConnect=False`.
-- **IA:** Google Gemini (camada gratuita) com `AI:Provider=OpenAICompatible`. O Ollama continua sendo o padrão para rodar localmente.
+A API roda no plano gratuito com o Blueprint [`render.yaml`](render.yaml):
 
-Health check: `GET /health` (API de pé) e `GET /health/ready` (banco e Redis).
+| Parte | Serviço | Observação |
+|---|---|---|
+| API | [Render](https://render.com) (Web Service via `Dockerfile`) | Dorme após 15 min sem uso e leva ~1 min para acordar |
+| Banco | [Neon](https://neon.com) (PostgreSQL) | Migrations rodam ao iniciar |
+| Cache | [Upstash](https://upstash.com) (Redis) | Formato: `<host>.upstash.io:6379,password=<senha>,ssl=True,abortConnect=False` |
+| IA | Google Gemini (camada gratuita) | `AI:Provider=OpenAICompatible` |
+
+No Render, preencha no painel as variáveis marcadas com `sync: false` no `render.yaml` (banco, Redis, modelo e chave da IA, CORS). `Jwt__Key` e `Encryption__Key` são gerados pelo próprio Render.
 
 ## 🔒 Segurança
 
-Resumo do que está protegido e como: [docs/SEGURANCA.md](docs/SEGURANCA.md).
-Migrations e rollback: [docs/MIGRATIONS-E-ROLLBACK.md](docs/MIGRATIONS-E-ROLLBACK.md).
-Backup e recuperação: [docs/PLANO-DE-RECUPERACAO.md](docs/PLANO-DE-RECUPERACAO.md).
+- Checklist completo e OWASP: [docs/SEGURANCA.md](docs/SEGURANCA.md)
+- Migrations e rollback: [docs/MIGRATIONS-E-ROLLBACK.md](docs/MIGRATIONS-E-ROLLBACK.md)
+- Backup e recuperação: [docs/PLANO-DE-RECUPERACAO.md](docs/PLANO-DE-RECUPERACAO.md)
 
-## 🚀 Uso da API
+Pontos importantes:
 
-- Com Docker Compose, a API responde em `http://localhost:8080`.
-- Os endpoints estão organizados nos controllers `Auth`, `User`, `Language` e `Translation`.
-- O arquivo `translate-app-api/translate-app.Api.http` contém exemplos de requisições.
-- Fluxo básico: crie um usuário, faça login para obter o *Bearer Token* e envie-o no header `Authorization: Bearer <token>` para acessar as rotas protegidas.
-- Perfil do usuário logado: `GET/PUT/DELETE /api/user/me`. As demais rotas de `/api/user` são só para administradores.
-- MFA: `POST /api/auth/mfa/setup` → cadastre a chave no app autenticador → `POST /api/auth/mfa/enable` com `{ "code": "123456" }`. Depois, o login responde `mfaRequired: true` e deve ser repetido com `mfaCode`.
+- O backup diário (`backup.yml`) precisa dos secrets `DATABASE_URL` e `BACKUP_PASSPHRASE` no GitHub. O dump sai criptografado porque o repositório é público.
+- Não troque o `Encryption__Key` sem antes desativar o 2FA dos usuários: o segredo antigo deixaria de abrir.
+- O papel `Admin` só é dado direto no banco: `UPDATE "Users" SET "Role" = 'Admin' WHERE "Email" = '...';`
 
-## 📚 Documentação
+## 🚧 Limitações conhecidas
 
-- [ASP.NET Core](https://learn.microsoft.com/pt-br/aspnet/core)
-- [CQRS e MediatR](https://learn.microsoft.com/en-us/dotnet/architecture/microservices/microservice-ddd-cqrs-patterns/microservice-application-layer-implementation-web-api)
-- [Entity Framework Core](https://learn.microsoft.com/pt-br/ef/core/)
-- [Docker Compose](https://docs.docker.com/compose/)
-- [Ollama](https://github.com/ollama/ollama)
+- **OCR no deploy:** a imagem Docker não instala o Tesseract nem os arquivos de idioma (`tessdata`), então a tradução de imagens e PDFs só funciona onde o Tesseract estiver instalado.
+- **Cold start:** no plano gratuito do Render, a primeira requisição após um tempo parado demora cerca de 1 minuto.
+- **Sem testes automatizados** e sem documentação OpenAPI/Swagger por enquanto.
+
+## 🔗 Projetos relacionados
+
+- [translate-app-web](https://github.com/Mureulos/translate-app-web): front-end em Angular que consome esta API.
 
 ## 📄 Licença
 
-Projeto destinado a uso educacional e não comercial, distribuído sob a licença **MIT**.
+Projeto de estudo, distribuído sob a licença **MIT**.
