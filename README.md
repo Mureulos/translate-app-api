@@ -15,6 +15,7 @@ Back-end do **Translate App**: uma API REST em **ASP.NET Core (.NET 9)** que tra
 ## 📑 Sumário
 
 - [Sobre o projeto](#-sobre-o-projeto)
+- [Telas](#-telas)
 - [Funcionalidades](#-funcionalidades)
 - [Tecnologias](#-tecnologias)
 - [Estrutura do projeto](#-estrutura-do-projeto)
@@ -40,6 +41,16 @@ translate-app-web (Angular)  ──HTTP/JSON──▶  translate-app-api (.NET)
 ```
 
 Cada tradução segue esta ordem: primeiro o **cache no Redis**, depois a **memória de traduções no banco** e, só se nada for encontrado, a **IA**. Assim, textos repetidos não geram uma nova chamada ao modelo.
+
+## 📸 Telas
+
+| Login | Tradução |
+|---|---|
+| ![Tela de login](docs/screenshots/login.jpg) | ![Tradução de texto](docs/screenshots/traducao.jpg) |
+| **Histórico** | **Verificação em duas etapas** |
+| ![Histórico de traduções salvas](docs/screenshots/historico.jpg) | ![Configuração do 2FA](docs/screenshots/2fa.jpg) |
+
+<sub>Prints com dados de exemplo. A chave de 2FA mostrada é fictícia.</sub>
 
 ## ✨ Funcionalidades
 
