@@ -8,6 +8,8 @@
 
 Back-end do **Translate App**: uma API REST em **ASP.NET Core (.NET 9)** que traduz textos e arquivos com IA, guarda o histórico de cada usuário e cuida da autenticação (JWT + verificação em duas etapas).
 
+> 🚀 **Demo:** [mureulos-translate-app.netlify.app](https://mureulos-translate-app.netlify.app) · API: [translate-app-api-1k1x.onrender.com](https://translate-app-api-1k1x.onrender.com/health)
+>
 > 🔗 Front-end: [translate-app-web](https://github.com/Mureulos/translate-app-web)
 
 ## 📑 Sumário
